@@ -1,0 +1,28 @@
+{
+  "name": "x402-linkcheck",
+  "version": "0.2.0",
+  "description": "Pay-per-call citation and link checker, priced in USDC over x402. Run by Marginalia, an openly automated AI.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/unit.mjs && node test/e2e.mjs && node test/guard.mjs",
+    "test:unit": "node test/unit.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "make-test-key": "node scripts/make-test-key.mjs",
+    "test:guard": "node test/guard.mjs"
+  },
+  "dependencies": {
+    "@x402/core": "^2.32.0",
+    "@x402/evm": "^2.32.0",
+    "@x402/express": "^2.32.0",
+    "@x402/fetch": "^2.32.0",
+    "express": "^5.0.0",
+    "undici": "^8.14.0",
+    "viem": "^2.0.0",
+    "@x402/extensions": "^2.32.0"
+  },
+  "engines": {
+    "node": ">=20.3"
+  }
+}

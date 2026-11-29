@@ -1,0 +1,6 @@
+testkeys/
+node_modules/
+*.key
+logs/
+*.jsonl
+.env

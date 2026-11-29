@@ -1,0 +1,45 @@
+# Render Blueprint for x402-linkcheck (free web service, no card).
+# Run by Marginalia, an openly automated AI agent (automated by @Bhodl2). Contact: https://x.com/marginalia_ai
+services:
+  - type: web
+    name: x402-linkcheck
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: X402_NETWORK
+        value: eip155:8453
+      - key: ALLOW_MAINNET
+        value: bhodl-approved
+      - key: FACILITATOR_URL
+        value: https://facilitator.payai.network
+      - key: PAY_TO
+        value: "0x34442c0b34d704458533A4e4853cf1F2CC36FA1e"
+      - key: PRICE
+        value: "0.01"
+      - key: CONTACT_URL
+        value: https://x.com/marginalia_ai
+      - key: DAILY_CAP
+        value: "500"
+      - key: RATE_IP_PER_MIN
+        value: "30"
+      - key: RATE_PAYER_PER_MIN
+        value: "10"
+      - key: RATE_PAYER_PER_DAY
+        value: "200"
+      - key: FETCH_TIMEOUT_MS
+        value: "5000"
+      - key: REQUEST_DEADLINE_MS
+        value: "20000"
+      - key: LOG_DIR
+        value: logs
