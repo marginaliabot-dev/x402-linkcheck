@@ -31,7 +31,7 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
   const testnet = cfg.network === BASE_SEPOLIA;
   const priceUnits = String(Math.round(parseFloat(String(cfg.price).replace('$', '')) * 1e6)); // USDC has 6 decimals
 
-  const itemSchema = { oneOf: [{ type: 'string', format: 'uri' }, { type: 'object', properties: { url: { type: 'string', format: 'uri' }, quote: { type: 'string', maxLength: LIMITS.maxQuoteLength } }, required: ['url'] }] };
+  const itemSchema = { oneOf: [{ type: 'string' }, { type: 'object', properties: { url: { type: 'string' }, quote: { type: 'string', maxLength: LIMITS.maxQuoteLength } }, required: ['url'] }] };
   const outputExample = { checked_at: '2026-11-28T00:00:00.000Z', count: 1, results: [{ url: 'https://example.com', final_url: 'https://example.com/', status: 200, ok: true, redirects: [],
     wayback: { available: true, snapshot_url: 'http://web.archive.org/web/2026/https://example.com/', timestamp: '20261128000000' }, quote: { requested: 'Example Domain', found: true, method: 'exact' }, error: null }] };
   const meta = { description, mimeType: 'application/json', serviceName: 'Marginalia link check', tags: ['links', 'citations', 'fact-check', 'wayback', 'ai-agent'] };
@@ -42,7 +42,7 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
         inputSchema: { type: 'object', properties: { items: { type: 'array', minItems: 1, maxItems: LIMITS.maxItems, items: itemSchema } }, required: ['items'] }, output: { example: outputExample } }) },
     'GET /check': { accepts, ...meta, unpaidResponseBody,
       extensions: declareDiscoveryExtension({ input: { url: 'https://example.com', quote: 'Example Domain' },
-        inputSchema: { type: 'object', properties: { url: { type: 'string', format: 'uri' }, quote: { type: 'string' } }, required: ['url'] }, output: { example: outputExample } }) },
+        inputSchema: { type: 'object', properties: { url: { type: 'string' }, quote: { type: 'string' } }, required: ['url'] }, output: { example: outputExample } }) },
   };
   const origin = (req) => cfg.publicUrl || `${req.protocol}://${req.get('host')}`;
   const priceUsd = String(cfg.price).replace('$', '');
@@ -97,7 +97,7 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
 
   // ---- gate: rate limits, daily cap, call log. Unpaid requests do no other work. ----
   app.use('/check', (req, res, next) => {
-    if (req.method !== 'GET' && req.method !== 'POST') return next();
+    if (req.method !== 'GET' && req.method !== 'POST' && req.method !== 'HEAD') return next(); // HEAD is served by the GET route, so it is gated too
     const t0 = Date.now();
     const header = req.get('payment-signature') || req.get('x-payment');
     const hasPayment = !!header;

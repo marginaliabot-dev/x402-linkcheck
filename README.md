@@ -89,7 +89,7 @@ Env: `PORT`, `HOST` (default `127.0.0.1`), `PAY_TO`, `PRICE` (default `$0.01`), 
 
 ## How it was tested (exactly)
 
-`npm test` = `node test/unit.mjs && node test/e2e.mjs && node test/guard.mjs`. Last run: Nov 28, 2026, ~6:50 PM PT. **19 unit + 13 e2e + 20 guard checks passed, 0 failed.**
+`npm test` = `node test/unit.mjs && node test/e2e.mjs && node test/guard.mjs`. Last run: Nov 28, 2026, ~6:50 PM PT. **19 unit + 13 e2e + 21 guard checks passed, 0 failed.**
 
 - **Unit (no payments):** local fixture HTTP server (200/404/redirect chain/redirect loop/PDF/oversize/hang), quote matching (exact and normalized), script text ignored, timeouts, body cap, bad URLs/schemes, SSRF classifier, cloud-metadata and decimal/hex IP forms, input validation, plus one **live** call to `https://example.com/` and the **real Wayback availability API** (200, quote found, snapshot returned).
 - **E2E Part 1, REAL facilitator** `https://x402.org/facilitator` (Coinbase/x402 Foundation's public testnet facilitator, no key, Base Sepolia): confirmed it advertises `exact` on `eip155:84532` (v2); unpaid `POST` and `GET /check` return a spec-correct 402 (scheme, network, amount `10000`, USDC Base Sepolia asset, payTo, timeout, EIP-712 name/version).

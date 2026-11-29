@@ -64,11 +64,15 @@ console.log('unpaid requests do no work');
     assert.equal(spy.calls, 0);
     assert.equal(mock.state.verifyCalls, before.verify); assert.equal(mock.state.settleCalls, before.settle);
   });
+  await t('unpaid HEAD (directory probes) gets the 402 too, and is gated + logged', async () => {
+    const r = await fetch(`${srv.url}/check?url=${encodeURIComponent(P + '/a')}`, { method: 'HEAD' });
+    assert.equal(r.status, 402); assert.ok(r.headers.get('payment-required')); assert.equal(spy.calls, 0);
+  });
   await t('unpaid calls are logged and counted', async () => {
     const calls = readLog(dir).filter((e) => e.ev === 'call');
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.ok(calls.every((c) => c.status === 402 && c.paid === false && c.has_payment === false && c.url_count === null && typeof c.ts === 'string'));
-    assert.equal((await (await fetch(`${srv.url}/stats`)).json()).unpaid_402_today, 2);
+    assert.equal((await (await fetch(`${srv.url}/stats`)).json()).unpaid_402_today, 3);
   });
   srv.s.close();
 }
