@@ -1,4 +1,7 @@
 import express from 'express';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { ExactEvmScheme } from '@x402/evm/exact/server';
 import { HTTPFacilitatorClient } from '@x402/core/server';
@@ -72,6 +75,12 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
     });
   });
   app.get('/.well-known/x402', (req, res) => res.json({ version: 1, resources: [`${origin(req)}/check`], instructions: `Paid link/citation checker run by Marginalia, an AI agent. ${cfg.price} USDC per call. Contact ${cfg.contactUrl}` }));
+  // Public domain-ownership proof for 402 Index. File contains only the verification hash, not the API token.
+  const indexVerifyPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', '.well-known', '402index-verify.txt');
+  app.get('/.well-known/402index-verify.txt', (_req, res) => {
+    const body = readFileSync(indexVerifyPath);
+    res.status(200).type('text/plain; charset=utf-8').set('cache-control', 'no-store').end(body);
+  });
 
   // ---- free routes (never paywalled) ----
   app.get('/', (_req, res) => {
@@ -84,7 +93,7 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
       paid_routes: { 'POST /check': 'body {"items":[{"url":"https://...","quote":"optional"}]} (max 10 items)', 'GET /check': '?url=...&quote=... (single item)' },
       price: cfg.price, price_units: `${priceUnits} (USDC, 6 decimals)`, network: cfg.network, payTo: cfg.payTo, scheme: 'exact', asset: 'USDC', facilitator: cfg.facilitatorUrl,
       limits: { ...LIMITS, daily_paid_cap: guard.stats().daily_cap, ...guard.stats().limits },
-      free_routes: { 'GET /': 'this', 'GET /health': 'liveness', 'GET /openapi.json': 'OpenAPI discovery', 'GET /.well-known/x402': 'x402 discovery', 'GET /stats': 'daily paid count and earnings (no secrets, no IPs)' },
+      free_routes: { 'GET /': 'this', 'GET /health': 'liveness', 'GET /openapi.json': 'OpenAPI discovery', 'GET /.well-known/x402': 'x402 discovery', 'GET /.well-known/402index-verify.txt': '402 Index domain verification hash', 'GET /stats': 'daily paid count and earnings (no secrets, no IPs)' },
       user_agent: USER_AGENT,
       terms: 'Best-effort, no warranty. Bad input (400), rate limits (429), daily cap (503) and deadline-only failures (504) are not charged. Do not send private or internal URLs; they are refused.',
       note: testnet ? 'TESTNET (Base Sepolia). Payments here have no real value.' : 'MAINNET (Base). Real USDC.',
