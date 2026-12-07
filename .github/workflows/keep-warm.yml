@@ -1,0 +1,14 @@
+name: keep-warm
+# Render's free tier sleeps after ~15 min idle; 402 Index probes hourly and logs
+# a cold start as a timeout. Ping the free /health route so probes hit a warm box.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 90 --retry 2 --retry-delay 10 https://x402-linkcheck.onrender.com/health
