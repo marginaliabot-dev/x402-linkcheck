@@ -115,8 +115,8 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
     res.on('finish', () => {
       if (verdict.reserved) guard.release();
       const s = decodeSettleHeader(res.getHeader('payment-response'));
-      if (!hasPayment && res.statusCode === 402) guard.recordUnpaid();
-      guard.log({ ev: 'call', method: req.method, path: '/check', ip: guard.ipHash(req.ip), payer, has_payment: hasPayment,
+      if (!hasPayment && res.statusCode === 402) guard.recordUnpaid(req.get('user-agent'));
+      guard.log({ ev: 'call', method: req.method, path: '/check', ip: guard.ipHash(req.ip), ua: guard.uaFamily(req.get('user-agent')), payer, has_payment: hasPayment,
         status: res.statusCode, paid: !!(s && s.success), amount: s?.success ? priceUnits : undefined, tx: s?.transaction || undefined,
         url_count: res.locals.urlCount ?? null, reason: res.locals.reason || undefined, ms: Date.now() - t0 });
     });

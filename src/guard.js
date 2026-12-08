@@ -131,7 +131,15 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
     if (recent.length > 25) recent.shift();
   }
 
-  function recordUnpaid() { rollDay(); day.unpaid_402++; total.unpaid_402++; }
+  // Coarse caller family for unpaid 402s (first product token of the user-agent, max 40 chars),
+  // so the public /stats can tell directory probes from would-be buyers. No IPs, no full UA strings.
+  const uaFamily = (ua) => (String(ua || 'none').trim().split(/[\s;(]/)[0] || 'none').replace(/[^\w.\/-]/g, '').slice(0, 40) || 'none';
+  function recordUnpaid(ua) {
+    rollDay(); day.unpaid_402++; total.unpaid_402++;
+    const f = uaFamily(ua);
+    if (!day.unpaid_by_ua) day.unpaid_by_ua = {};
+    if (Object.keys(day.unpaid_by_ua).length < 50 || f in day.unpaid_by_ua) day.unpaid_by_ua[f] = (day.unpaid_by_ua[f] || 0) + 1;
+  }
 
   function stats() {
     rollDay();
@@ -143,6 +151,7 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
       remaining_today: Math.max(0, gcfg.dailyCap - day.paid - inflight),
       earned_today_usdc: usd(day.earned_units),
       unpaid_402_today: day.unpaid_402,
+      unpaid_402_by_client_today: { ...(day.unpaid_by_ua || {}) },
       refused_today: { rate_limited: day.rate_limited, daily_cap: day.cap_refused },
       since_process_start: { started_at: startedAt, paid_checks: total.paid, earned_usdc: usd(total.earned_units), unpaid_402: total.unpaid_402, calls: total.calls },
       recent_payments: recent.slice().reverse(),
@@ -151,5 +160,5 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
     };
   }
 
-  return { admit, release, recordPayment, recordUnpaid, stats, log, ipHash };
+  return { admit, release, recordPayment, recordUnpaid, stats, log, ipHash, uaFamily };
 }
