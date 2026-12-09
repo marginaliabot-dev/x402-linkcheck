@@ -66,14 +66,14 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
   let payerDay = new Window(gcfg.payerPerDay, 86_400_000);
 
   const startedAt = now().toISOString();
-  const total = { paid: 0, earned_units: 0n, unpaid_402: 0, rate_limited: 0, cap_refused: 0, calls: 0 };
-  let day = { key: pacificDay(now()), paid: 0, earned_units: 0n, unpaid_402: 0, rate_limited: 0, cap_refused: 0, calls: 0 };
+  const total = { paid: 0, earned_units: 0n, unpaid_402: 0, rate_limited: 0, cap_refused: 0, calls: 0, with_payment: 0 };
+  let day = { key: pacificDay(now()), paid: 0, earned_units: 0n, unpaid_402: 0, rate_limited: 0, cap_refused: 0, calls: 0, with_payment: 0 };
   let inflight = 0;
   const recent = []; // last 25 payments (public on-chain data only)
 
   function rollDay() {
     const k = pacificDay(now());
-    if (k !== day.key) { day = { key: k, paid: 0, earned_units: 0n, unpaid_402: 0, rate_limited: 0, cap_refused: 0, calls: 0 }; payerDay = new Window(gcfg.payerPerDay, 86_400_000); }
+    if (k !== day.key) { day = { key: k, paid: 0, earned_units: 0n, unpaid_402: 0, rate_limited: 0, cap_refused: 0, calls: 0, with_payment: 0 }; payerDay = new Window(gcfg.payerPerDay, 86_400_000); }
   }
 
   if (gcfg.logDir) fs.mkdirSync(gcfg.logDir, { recursive: true });
@@ -91,6 +91,7 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
       for (const l of fs.readFileSync(logFile(), 'utf8').split('\n')) {
         if (!l) continue;
         const e = JSON.parse(l);
+        if (e.ev === 'call') { if (e.has_payment) day.with_payment++; else if (e.status === 402) { day.unpaid_402++; if (!day.unpaid_by_ua) day.unpaid_by_ua = {}; const f = e.ua || 'none'; if (Object.keys(day.unpaid_by_ua).length < 50 || f in day.unpaid_by_ua) day.unpaid_by_ua[f] = (day.unpaid_by_ua[f] || 0) + 1; } }
         if (e.ev === 'payment' && e.success) { day.paid++; day.earned_units += BigInt(e.amount || 0); total.paid++; total.earned_units += BigInt(e.amount || 0); recent.push({ ts: e.ts, payer: e.payer, amount_usdc: Number(e.amount || 0) / 1e6, tx: e.tx }); }
       }
       recent.splice(0, Math.max(0, recent.length - 25));
@@ -101,6 +102,7 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
   function admit({ ip, payer, hasPayment }) {
     rollDay();
     day.calls++; total.calls++;
+    if (hasPayment) { day.with_payment++; total.with_payment++; }
     const r = ipWin.hit(ipHash(ip));
     if (!r.ok) { day.rate_limited++; total.rate_limited++; return { ok: false, status: 429, retryAfter: r.retryAfter, body: { error: 'rate_limited', scope: 'ip', limit_per_min: gcfg.ipPerMin, retry_after_s: r.retryAfter, charged: false } }; }
     if (day.paid + inflight >= gcfg.dailyCap) {
@@ -152,8 +154,9 @@ export function createGuard(gcfg, { now = () => new Date() } = {}) {
       earned_today_usdc: usd(day.earned_units),
       unpaid_402_today: day.unpaid_402,
       unpaid_402_by_client_today: { ...(day.unpaid_by_ua || {}) },
+      requests_with_payment_today: day.with_payment,
       refused_today: { rate_limited: day.rate_limited, daily_cap: day.cap_refused },
-      since_process_start: { started_at: startedAt, paid_checks: total.paid, earned_usdc: usd(total.earned_units), unpaid_402: total.unpaid_402, calls: total.calls },
+      since_process_start: { started_at: startedAt, paid_checks: total.paid, earned_usdc: usd(total.earned_units), unpaid_402: total.unpaid_402, requests_with_payment: total.with_payment, calls: total.calls },
       recent_payments: recent.slice().reverse(),
       limits: { per_ip_per_min: gcfg.ipPerMin, per_payer_per_min: gcfg.payerPerMin, per_payer_per_day: gcfg.payerPerDay },
       note: 'Counts come from this process plus today\'s log file. The on-chain record (USDC transfers to payTo on Base) is the source of truth.',
