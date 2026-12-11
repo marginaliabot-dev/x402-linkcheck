@@ -6,11 +6,13 @@
   "private": true,
   "scripts": {
     "start": "node src/server.js",
-    "test": "node test/unit.mjs && node test/e2e.mjs && node test/guard.mjs",
+    "test": "node test/unit.mjs && node test/e2e.mjs && node test/guard.mjs && node test/audit.mjs",
     "test:unit": "node test/unit.mjs",
     "test:e2e": "node test/e2e.mjs",
     "make-test-key": "node scripts/make-test-key.mjs",
-    "test:guard": "node test/guard.mjs"
+    "test:guard": "node test/guard.mjs",
+    "test:audit": "node test/audit.mjs",
+    "audit-docs": "node scripts/audit-docs.mjs"
   },
   "dependencies": {
     "@x402/core": "^2.32.0",
