@@ -14,6 +14,9 @@ export const AUDIT_LIMITS = {
   maxRedirects: 8,
   maxUnique: 400,
   maxBodyBytes: 3 * 1024 * 1024, // only read when checking a #fragment
+  retries429: 2,         // polite retries on 429 before calling a URL unverified
+  backoff429Ms: 4_000,   // doubles each retry
+  hostCaps: { 'github.com': 1, 'raw.githubusercontent.com': 1 }, // stricter per-host caps
 };
 
 export const AUDIT_USER_AGENT =
@@ -163,13 +166,37 @@ export function createAuditor(opts = {}) {
   }
 
   // HEAD first (unless we need the body for #fragments), GET fallback on anything not 2xx.
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+  // One HEAD-then-GET pass. A 429 gets up to L.retries429 polite retries with backoff
+  // (GitHub rate-limits bursts; reporting those as "unverified" hid real results).
+  async function probe(url, wantBody) {
+    let r = null, method = 'GET';
+    for (let tries = 0; ; tries++) {
+      r = null; method = 'GET';
+      if (!wantBody) { r = await attempt(url, 'HEAD', false); method = 'HEAD'; }
+      if (!r || r.error || !(r.status >= 200 && r.status < 300)) { r = await attempt(url, 'GET', wantBody); method = 'GET'; }
+      if (r.status !== 429 || tries >= L.retries429) return { r, method, retries429: tries };
+      await sleep(L.backoff429Ms * 2 ** tries);
+    }
+  }
+
   async function checkUrl(url, { fragments = [] } = {}) {
     const wantBody = fragments.length > 0;
-    let r = null, method = 'GET';
-    if (!wantBody) { r = await attempt(url, 'HEAD', false); method = 'HEAD'; }
-    if (!r || r.error || !(r.status >= 200 && r.status < 300)) { r = await attempt(url, 'GET', wantBody); method = 'GET'; }
+    let { r, method, retries429 } = await probe(url, wantBody);
+    let note = null;
+    // Some networks (this box included) can't reach port 80 at all. A plain http:// link that
+    // fails at the network level is retried as https:// instead of being reported as an error.
+    if (r.error && url.startsWith('http://')) {
+      const https = 'https://' + url.slice(7);
+      const alt = await probe(https, wantBody);
+      if (!alt.r.error) { ({ r, method } = alt); note = 'checked_via_https'; }
+      else note = 'http_unreachable_from_checker';
+    }
     const out = { url, method, status: r.status, final_url: r.finalUrl, redirects: r.redirects, error: r.error || null };
-    out.category = classify(out);
+    if (retries429) out.retries_429 = retries429;
+    if (note) out.note = note;
+    out.category = note === 'http_unreachable_from_checker' ? 'unverified' : classify(out);
     out.permanent_redirect = isPermanent(out);
     // bot-challenge interstitials (PyPI "Client Challenge", Cloudflare "Just a moment") return 200
     // but not the real page, so anchors on them cannot be judged
@@ -188,7 +215,7 @@ export function createAuditor(opts = {}) {
     async function worker() {
       for (;;) {
         // pick the first pending item whose host is under the per-host cap
-        const idx = pending.findIndex((i) => (active.get(hostOf(groups[i].url)) || 0) < L.perHost);
+        const idx = pending.findIndex((i) => (active.get(hostOf(groups[i].url)) || 0) < (L.hostCaps?.[hostOf(groups[i].url)] ?? L.perHost));
         if (idx === -1) { if (!pending.length) return; await new Promise((r) => setTimeout(r, 50)); continue; }
         const i = pending.splice(idx, 1)[0];
         const h = hostOf(groups[i].url);
