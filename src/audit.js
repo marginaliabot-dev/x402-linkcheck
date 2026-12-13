@@ -123,6 +123,19 @@ export function classify(r) {
   return 'error';
 }
 export const isPermanent = (r) => r.redirects.length > 0 && [301, 308].includes(r.redirects[0].status);
+// "soft dead": a redirect that ends 2xx but on an unrelated page (article -> vendor product page,
+// post -> homepage). Status codes call it fine; the reader lands on something else. Heuristic: the
+// original URL's last path slug has 2+ word tokens and fewer than half of them survive in the final URL.
+export function isSoftDead(url, finalUrl) {
+  try {
+    const a = new URL(url), b = new URL(finalUrl);
+    const seg = a.pathname.split('/').filter(Boolean).pop() || '';
+    const toks = seg.toLowerCase().replace(/\.(html?|php|aspx?)$/, '').split(/[-_.+]+/).filter((t) => t.length >= 3 && !/^\d+$/.test(t));
+    if (toks.length < 2) return false;
+    const fin = (b.hostname + b.pathname + b.search).toLowerCase();
+    return toks.filter((t) => fin.includes(t)).length < toks.length / 2;
+  } catch { return false; }
+}
 
 // ---- checking ----------------------------------------------------------------
 export function createAuditor(opts = {}) {
@@ -198,6 +211,7 @@ export function createAuditor(opts = {}) {
     if (note) out.note = note;
     out.category = note === 'http_unreachable_from_checker' ? 'unverified' : classify(out);
     out.permanent_redirect = isPermanent(out);
+    out.soft_dead = out.category === 'redirected' && isSoftDead(url, out.final_url);
     // bot-challenge interstitials (PyPI "Client Challenge", Cloudflare "Just a moment") return 200
     // but not the real page, so anchors on them cannot be judged
     if (wantBody && r.body && /<title>\s*(Client Challenge|Just a moment|Attention Required)/i.test(r.body)) out.missing_fragments = null;

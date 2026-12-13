@@ -68,6 +68,7 @@ const summary = {
   capped: allGroups.length > groups.length,
   ok: count('ok'), redirected: count('redirected'),
   redirected_permanent: rows.filter((r) => r.category === 'redirected' && r.permanent_redirect).length,
+  soft_dead_redirects: rows.filter((r) => r.soft_dead).length,
   dead_404_410: count('dead'), unverified_403_429: count('unverified'),
   other_errors: count('error'),
   timeouts: rows.filter((r) => r.error === 'timeout').length,
@@ -90,6 +91,7 @@ Docs root: \`${summary.docs_root}\` (${summary.files} .md/.mdx files). Generated
 | OK (2xx, no redirect) | ${summary.ok} |
 | redirected, ends 2xx | ${summary.redirected} (permanent 301/308: ${summary.redirected_permanent}) |
 | dead (404/410) | ${summary.dead_404_410} |
+| soft dead (redirect lands on an unrelated page, e.g. a product page or homepage; verify by hand) | ${summary.soft_dead_redirects} |
 | unverified (401/403/429, likely bot-blocking) | ${summary.unverified_403_429} |
 | other errors / timeouts | ${summary.other_errors} (timeouts: ${summary.timeouts}) |
 | URLs with a #fragment not found in the served HTML (may be JS-rendered; verify by hand) | ${summary.missing_anchor_urls} |
@@ -97,6 +99,7 @@ Docs root: \`${summary.docs_root}\` (${summary.files} .md/.mdx files). Generated
 Skipped (code blocks excluded; placeholders/local): ${JSON.stringify(skipped)}
 User-Agent: \`${AUDIT_USER_AGENT}\`. HEAD first, GET fallback, 15s timeout, max ${AUDIT_LIMITS.concurrency} concurrent (${AUDIT_LIMITS.perHost} per host).
 ${sec('Dead (404/410)', rows.filter((r) => r.category === 'dead'), (r) => `- ${r.url} -> **${r.status}**${r.redirects.length ? ` (via ${r.final_url})` : ''} — ${where(r)}`)}
+${sec('Soft dead (redirect lands on an unrelated page; verify by hand)', rows.filter((r) => r.soft_dead), (r) => `- ${r.url} -> ${r.final_url} — ${where(r)}`)}
 ${sec('Other errors / timeouts', rows.filter((r) => r.category === 'error'), (r) => `- ${r.url} -> ${r.status ?? r.error} — ${where(r)}`)}
 ${sec('Permanent redirects (update the link)', rows.filter((r) => r.category === 'redirected' && r.permanent_redirect), (r) => `- ${r.url} -> ${r.final_url} (${r.redirects[0].status}) — ${where(r)}`)}
 ${sec('Possibly missing #anchors (unverified; JS-rendered pages give false positives)', rows.filter((r) => r.missing_fragments?.length), (r) => `- ${r.url} #${r.missing_fragments.join(', #')} — ${where(r)}`)}

@@ -2,7 +2,7 @@
 // against a local fixture server. No network.
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import { extractLinks, cleanUrl, shouldSkip, dedupe, createAuditor, hasAnchor } from '../src/audit.js';
+import { extractLinks, cleanUrl, shouldSkip, dedupe, createAuditor, hasAnchor, isSoftDead } from '../src/audit.js';
 
 let passed = 0;
 const t = async (name, fn) => { try { await fn(); passed++; console.log('  ok  ', name); } catch (e) { console.error('  FAIL', name, '\n      ', e.message); process.exitCode = 1; } };
@@ -85,6 +85,13 @@ await t('bot-challenge page: anchors not judged', async () => {
 await t('checkAll keeps order', async () => {
   const rs = await a.checkAll(['/ok', '/gone', '/bot'].map((p) => ({ url: base + p, fragments: new Set() })));
   assert.deepEqual(rs.map((r) => r.category), ['ok', 'dead', 'unverified']);
+});
+await t('soft dead: article redirected to unrelated product page', () => {
+  assert.equal(isSoftDead('https://www.targetprocess.com/articles/speed-in-software-development/', 'https://www.ibm.com/products/apptio-suite'), true);
+  assert.equal(isSoftDead('https://owasp.org/www-project-top-ten', 'https://owasp.org/projects/top-ten'), false);
+  assert.equal(isSoftDead('https://zapier.com/learn/remote-work/', 'https://zapier.com/blog/remote-work/'), false);
+  assert.equal(isSoftDead('https://www.joelonsoftware.com/articles/Unicode.html', 'https://www.joelonsoftware.com/2003/10/08/x/'), false);
+  assert.equal(isSoftDead('https://guide.freecodecamp.org/', 'https://www.freecodecamp.org/news/'), false);
 });
 await a.close();
 fixture.close();
