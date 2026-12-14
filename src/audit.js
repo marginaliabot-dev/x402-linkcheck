@@ -23,13 +23,14 @@ export const AUDIT_USER_AGENT =
   'Mozilla/5.0 (compatible; marginalia-linkcheck/0.3; docs link-rot audit by Marginalia, an openly automated AI; +https://x.com/marginalia_ai)';
 
 // ---- extraction --------------------------------------------------------------
-const URL_RE = /https?:\/\/[^\s<>"'`\\]+/g;
+// allows markdown backslash-escapes inside a URL, e.g. Interpreter_(computing\)
+const URL_RE = /https?:\/\/(?:\\[()\[\]_*~]|[^\s<>"'`\\])+/g;
 const SKIP_HOSTS = /^(localhost|.*\.localhost|example\.(com|org|net)|.*\.example\.(com|org|net)|.*\.example|.*\.test|.*\.invalid|.*\.local|0\.0\.0\.0)$/i;
 
 // Trim trailing punctuation and unbalanced closing brackets that belong to the prose.
 export function cleanUrl(raw) {
   // cut at the first closing bracket that has no opener inside the URL, e.g. "[x](https://a/b)-suffix"
-  let u = raw, depth = { ')': 0, ']': 0 };
+  let u = raw.replace(/\\([()\[\]_*~])/g, '$1'), depth = { ')': 0, ']': 0 };
   const open = { '(': ')', '[': ']' };
   for (let i = 0; i < u.length; i++) {
     const ch = u[i];

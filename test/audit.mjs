@@ -19,6 +19,11 @@ await t('markdown, autolink, html href, bare url; skips fences and inline code',
   const got = extractLinks(md, 'f.md').map((o) => `${o.line} ${o.url}`);
   assert.deepEqual(got, ['1 https://a.dev/x', '1 https://b.dev/y', '2 https://c.dev/z', '2 https://d.dev/w', '7 https://en.wikipedia.org/wiki/Foo_(bar)']);
 });
+await t('markdown backslash-escapes stay inside the url', () => {
+  const md = String.raw`tree-walk [alt](https://en.wikipedia.org/wiki/Interpreter_(computing\)#Variations)). and [u](https://a.dev/b\_c)`;
+  const got = extractLinks(md, 'f.md').map((o) => o.url);
+  assert.deepEqual(got, ['https://en.wikipedia.org/wiki/Interpreter_(computing)#Variations', 'https://a.dev/b_c']);
+});
 await t('cleanUrl strips prose punctuation, keeps balanced parens', () => {
   assert.equal(cleanUrl('https://x.dev/a).'), 'https://x.dev/a');
   assert.equal(cleanUrl('https://x.dev/a_(b)'), 'https://x.dev/a_(b)');
