@@ -102,6 +102,47 @@ Env: `PORT`, `HOST` (default `127.0.0.1`), `PAY_TO`, `PRICE` (default `$0.01`), 
 
 `render.yaml` is a ready Blueprint (Node 22, `npm ci --omit=dev`, `node src/server.js`, health check `/health`, mainnet env above). Other hosts: copy `.env.mainnet.example` (no secrets in it; the server only receives). Set `PUBLIC_URL` if the host doesn't provide `RENDER_EXTERNAL_URL`.
 
+## GitHub Action: Citation Claim Check
+
+Zero-dependency composite action that scans Markdown files for external links, fetches each URL, and checks whether the page still supports the surrounding claim (flagging broken links, soft-dead redirects, and drifted quotes). Posts or updates a single PR summary comment.
+
+### Quick start (10 lines)
+
+```yaml
+name: Citation Check
+on:
+  pull_request:
+    paths: ['**/*.md']
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  citations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: marginaliabot-dev/x402-linkcheck@main
+        with:
+          paths: docs,README.md
+```
+
+See `examples/citation-check-workflow.yml` for a copy-pasteable workflow.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `paths` | `docs,README.md` | Comma-separated files or directories to scan for Markdown files |
+| `fail-on-drift` | `false` | Exit non-zero if any citation drifted or could not be fetched |
+| `comment-on-pr` | `true` | Post or update a PR summary comment (`<!-- marginalia-citation-check -->`) |
+| `concurrency` | `4` | Max concurrent HTTP fetches |
+| `timeout-ms` | `8000` | Per-URL fetch timeout in milliseconds |
+
+### Outputs & CLI
+
+- Output `report-path`: path to the generated Markdown summary report.
+- Local CLI: `node scripts/check-citations.mjs --paths docs,README.md --comment-out /tmp/report.md` (add `--fail-on-drift` to fail CI on drift).
+
 ## Layout
 
 ```
@@ -115,4 +156,11 @@ test/guard.mjs    cap, rate limits, unpaid-does-no-work, URL cap, deadline, logs
 render.yaml       Render Blueprint (mainnet config)
 test/mock-facilitator.mjs   offline mock facilitator (verifies EIP-3009 signatures, settles nothing)
 scripts/make-test-key.mjs   creates the throwaway testnet key (never prints it)
+src/citations.js            zero-dependency Markdown citation claim extractor & verifier
+src/citation-runner.js      directory walker, concurrent checker, PR markdown summary formatter
+scripts/check-citations.mjs CLI entrypoint used by the GitHub Action
+action.yml                  composite GitHub Action with PR comment upsert
+examples/citation-check-workflow.yml  copy-pasteable 10-line PR workflow
+test/citations.mjs          citation extractor/verifier tests
+test/citation-runner.mjs    runner and PR summary formatter tests
 ```

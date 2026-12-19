@@ -1,0 +1,77 @@
+name: 'Citation Claim Check'
+description: 'Verify that external links in Markdown docs still support the claims citing them.'
+branding:
+  icon: 'check-circle'
+  color: 'blue'
+
+inputs:
+  paths:
+    description: 'Comma-separated files or directories to scan for Markdown files'
+    required: false
+    default: 'docs,README.md'
+  fail-on-drift:
+    description: 'Fail the workflow if any citation drifted or could not be fetched'
+    required: false
+    default: 'false'
+  comment-on-pr:
+    description: 'Post or update a summary comment on pull requests'
+    required: false
+    default: 'true'
+  concurrency:
+    description: 'Max concurrent HTTP fetches'
+    required: false
+    default: '4'
+  timeout-ms:
+    description: 'Per-URL fetch timeout in milliseconds'
+    required: false
+    default: '8000'
+
+outputs:
+  report-path:
+    description: 'Path to the generated Markdown summary report'
+    value: ${{ steps.run.outputs.report_path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Run citation claim check
+      id: run
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_FAIL_ON_DRIFT: ${{ inputs.fail-on-drift }}
+        INPUT_CONCURRENCY: ${{ inputs.concurrency }}
+        INPUT_TIMEOUT_MS: ${{ inputs.timeout-ms }}
+      run: |
+        REPORT_PATH="${RUNNER_TEMP:-/tmp}/citation-report.md"
+        echo "report_path=${REPORT_PATH}" >> "$GITHUB_OUTPUT"
+        ARGS=(--paths "${INPUT_PATHS}" --comment-out "${REPORT_PATH}" --concurrency "${INPUT_CONCURRENCY}" --timeout-ms "${INPUT_TIMEOUT_MS}")
+        if [ "${INPUT_FAIL_ON_DRIFT}" = "true" ]; then
+          ARGS+=(--fail-on-drift)
+        fi
+        node "${GITHUB_ACTION_PATH}/scripts/check-citations.mjs" "${ARGS[@]}"
+
+    - name: Post PR summary comment
+      if: always() && inputs.comment-on-pr == 'true' && github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      env:
+        REPORT_PATH: ${{ steps.run.outputs.report_path }}
+      with:
+        script: |
+          const fs = require('node:fs');
+          const marker = '<!-- marginalia-citation-check -->';
+          const body = marker + '\n' + fs.readFileSync(process.env.REPORT_PATH, 'utf8');
+          const { owner, repo } = context.repo;
+          const issue_number = context.issue.number;
+          const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+          const existing = comments.find((c) => c.body && c.body.includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+          } else {
+            await github.rest.issues.createComment({ owner, repo, issue_number, body });
+          }
