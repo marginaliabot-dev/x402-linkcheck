@@ -65,4 +65,18 @@ await t('verifyCitationText handles HTML entities and smart quotes', () => {
   assert.deepEqual(miss, { matched: false, matchType: null });
 });
 
+
+await t('skips HTML tag attributes, badges, and markdown images', () => {
+  const md = [
+    '<a href="https://pypi.python.org/pypi/uv"><img src="https://img.shields.io/pypi/v/uv.svg" alt="Latest PyPI version"></a>',
+    '<picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/astral-sh/uv/assets/1309177/03aa9163.svg"><img alt="Shows a bar chart with benchmark results." src="https://github.com/astral-sh/uv/assets/1309177/629e59c0.png"></picture>',
+    '![Shows a bar chart with benchmark results.](https://example.dev/chart.png)',
+    '<p>As they note, "zero-copy parsing across streams" ([docs](https://a.dev/spec)).</p>',
+  ].join('\n');
+  const got = extractCitations(md, 'README.md');
+  assert.equal(got.length, 1);
+  assert.equal(got[0].url, 'https://a.dev/spec');
+  assert.equal(got[0].quote, 'zero-copy parsing across streams');
+});
+
 console.log(`\n${passed} passed`);

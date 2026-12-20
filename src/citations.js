@@ -52,6 +52,8 @@ function shouldSkip(url) {
   if (!host.includes('.') && !net.isIP(host)) return true;
   if (net.isIP(host) && isPrivateIp(host)) return true;
   if (/[{}$<>|^]|%7B|\.\.\.|XXX/i.test(url)) return true;
+  if (/^img\.shields\.io$/i.test(host)) return true;
+  if (/\.(svg|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|mp4|webm|pdf)$/i.test(u.pathname)) return true;
   return false;
 }
 
@@ -87,8 +89,12 @@ export function findQuote(text, quote) {
   return null;
 }
 
-function scrubInlineCode(line) {
-  return line.replace(/(`+)[^`]*?\1/g, (m) => ' '.repeat(m.length));
+function scrubNonProse(line) {
+  return line
+    .replace(/(`+)[^`]*?\1/g, (m) => ' '.repeat(m.length))
+    .replace(/<!--.*?-->/g, (m) => ' '.repeat(m.length))
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, (m) => ' '.repeat(m.length))
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^>]*)?\/?>/g, (m) => ' '.repeat(m.length));
 }
 
 function firstValidUrl(str) {
@@ -109,6 +115,7 @@ export function extractCitations(text, file = '') {
   const add = (url, quote, line, pattern) => {
     const q = quote.replace(/\s+/g, ' ').trim();
     if (q.length < 12 || q.length > 400) return;
+    if (/^https?:\/\//i.test(q)) return;
     const key = `${line}|${url}|${q.toLowerCase()}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -127,13 +134,13 @@ export function extractCitations(text, file = '') {
     }
     if (fence) continue;
 
-    const line = scrubInlineCode(raw);
+    const line = scrubNonProse(raw);
 
     // 1. Blockquote attribution: "> quoted text" followed by "> — [src](url)" or "[src](url)"
     if (/^\s*>\s*/.test(line)) {
       const bqText = line.replace(/^\s*>\s*/, '').trim();
       const sameLineUrl = firstValidUrl(bqText);
-      const nextLine = i + 1 < lines.length ? scrubInlineCode(lines[i + 1]) : '';
+      const nextLine = i + 1 < lines.length ? scrubNonProse(lines[i + 1]) : '';
       const nextLineUrl = /^\s*(?:>\s*)?(?:—|--|-|source:|via)\s*/i.test(nextLine)
         ? firstValidUrl(nextLine)
         : null;
