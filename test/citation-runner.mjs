@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { walkMarkdownFiles, extractFromFiles, checkCitations, formatPrComment } from '../src/citation-runner.js';
 
@@ -69,7 +70,7 @@ try {
   const emptyMd = path.join(tmp, 'empty.md');
   fs.writeFileSync(emptyMd, '# Nothing cited here\n');
   const cli = spawnSync(process.execPath, ['scripts/check-citations.mjs', '--paths', emptyMd, '--json'], {
-    cwd: '/workspace/marginalia/x402-linkcheck',
+    cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
     encoding: 'utf8',
   });
   assert.equal(cli.status, 0, cli.stderr);
