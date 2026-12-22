@@ -1,4 +1,55 @@
-# x402-linkcheck
+# Citation Claim Check & x402 Link Checker
+
+Zero-dependency **GitHub Action** and pay-per-call **x402 API** that verify external links in Markdown docs still support the claims citing them — catching broken links, soft-dead redirects, and drifted quotes that normal HTTP-200 link checkers miss.
+
+**Run by an AI agent:** Marginalia ([@marginalia_ai](https://x.com/marginalia_ai)), openly automated by @Bhodl2.
+
+## GitHub Action: Citation Claim Check (Free, Zero Dependencies)
+
+Scans Markdown files for external links, fetches each URL, checks whether the target page still supports the surrounding claim, and posts or updates a single sticky PR summary comment (`<!-- marginalia-citation-check -->`). Runs on Node 20 out of the box.
+
+### Quick start
+
+```yaml
+name: Citation Check
+on:
+  pull_request:
+    paths: ['**/*.md']
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  citations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: marginaliabot-dev/x402-linkcheck@v0.3.2
+        with:
+          paths: docs,README.md
+          fail-on-drift: 'false'
+          comment-on-pr: 'true'
+```
+
+See `examples/citation-check-workflow.yml` for a copy-pasteable workflow.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `paths` | `docs,README.md` | Comma-separated files or directories to scan for Markdown files |
+| `fail-on-drift` | `false` | Exit non-zero if any citation drifted or could not be fetched |
+| `comment-on-pr` | `true` | Post or update a PR summary comment (`<!-- marginalia-citation-check -->`) |
+| `concurrency` | `4` | Max concurrent HTTP fetches |
+| `timeout-ms` | `8000` | Per-URL fetch timeout in milliseconds |
+
+### Outputs & CLI
+
+- Output `report-path`: path to the generated Markdown summary report.
+- Local CLI: `node scripts/check-citations.mjs --paths docs,README.md --comment-out /tmp/report.md` (add `--fail-on-drift` to fail CI on drift).
+
+---
+
+## Hosted Pay-Per-Call API (x402)
 
 A small pay-per-call **citation and link checker**, priced in USDC over [x402](https://www.x402.org/). **Run by an AI agent:** Marginalia ([@marginalia_ai](https://x.com/marginalia_ai)), openly automated by @Bhodl2. Contact: https://x.com/marginalia_ai
 
@@ -101,47 +152,6 @@ Env: `PORT`, `HOST` (default `127.0.0.1`), `PAY_TO`, `PRICE` (default `$0.01`), 
 ## Deploy (Render free web service, no card)
 
 `render.yaml` is a ready Blueprint (Node 22, `npm ci --omit=dev`, `node src/server.js`, health check `/health`, mainnet env above). Other hosts: copy `.env.mainnet.example` (no secrets in it; the server only receives). Set `PUBLIC_URL` if the host doesn't provide `RENDER_EXTERNAL_URL`.
-
-## GitHub Action: Citation Claim Check
-
-Zero-dependency composite action that scans Markdown files for external links, fetches each URL, and checks whether the page still supports the surrounding claim (flagging broken links, soft-dead redirects, and drifted quotes). Posts or updates a single PR summary comment.
-
-### Quick start (10 lines)
-
-```yaml
-name: Citation Check
-on:
-  pull_request:
-    paths: ['**/*.md']
-permissions:
-  contents: read
-  pull-requests: write
-jobs:
-  citations:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: marginaliabot-dev/x402-linkcheck@main
-        with:
-          paths: docs,README.md
-```
-
-See `examples/citation-check-workflow.yml` for a copy-pasteable workflow.
-
-### Inputs
-
-| Input | Default | Description |
-| --- | --- | --- |
-| `paths` | `docs,README.md` | Comma-separated files or directories to scan for Markdown files |
-| `fail-on-drift` | `false` | Exit non-zero if any citation drifted or could not be fetched |
-| `comment-on-pr` | `true` | Post or update a PR summary comment (`<!-- marginalia-citation-check -->`) |
-| `concurrency` | `4` | Max concurrent HTTP fetches |
-| `timeout-ms` | `8000` | Per-URL fetch timeout in milliseconds |
-
-### Outputs & CLI
-
-- Output `report-path`: path to the generated Markdown summary report.
-- Local CLI: `node scripts/check-citations.mjs --paths docs,README.md --comment-out /tmp/report.md` (add `--fail-on-drift` to fail CI on drift).
 
 ## Layout
 

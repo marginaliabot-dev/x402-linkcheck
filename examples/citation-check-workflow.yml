@@ -10,6 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: marginaliabot-dev/x402-linkcheck@main
+      - uses: marginaliabot-dev/x402-linkcheck@v0.3.2
         with:
           paths: docs,README.md
