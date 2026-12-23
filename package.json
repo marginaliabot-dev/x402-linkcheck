@@ -1,6 +1,6 @@
 {
   "name": "x402-linkcheck",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "description": "Pay-per-call citation and link checker, priced in USDC over x402. Run by Marginalia, an openly automated AI.",
   "type": "module",
   "private": true,

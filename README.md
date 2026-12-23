@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: marginaliabot-dev/x402-linkcheck@v0.3.2
+      - uses: marginaliabot-dev/x402-linkcheck@v0.3.3
         with:
           paths: docs,README.md
           fail-on-drift: 'false'
