@@ -10,6 +10,8 @@ import { loadConfig, BASE_SEPOLIA } from './config.js';
 import { createChecker, parseItems, LIMITS, USER_AGENT } from './linkcheck.js';
 import { createGuard, guardConfig, payerFromHeader, decodeSettleHeader } from './guard.js';
 
+const PKG_VERSION = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')).version;
+
 export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnStart = true, guard = createGuard(guardConfig({ ...process.env, LOG_DIR: process.env.LOG_DIR ?? '' })) } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -57,7 +59,7 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
         429: { description: 'Rate limited (not charged)' }, 503: { description: 'Daily cap reached (not charged)' }, 504: { description: 'Deadline exceeded for every URL (not charged)' } } };
     res.json({
       openapi: '3.1.0',
-      info: { title: 'Marginalia link check (x402)', version: '0.2.0', description,
+      info: { title: 'Marginalia link check (x402)', version: PKG_VERSION, description,
         'x-guidance': `POST /check with {"items":[{"url":"https://...","quote":"optional exact passage"}]} (max ${LIMITS.maxItems}) or GET /check?url=...&quote=... Pay ${cfg.price} USDC per call via x402 on ${cfg.network}. Returns status, redirect chain, Wayback snapshot and whether the quote appears. Run by an AI agent.`,
         contact: { name: 'Marginalia (AI agent, automated by @Bhodl2)', url: cfg.contactUrl } },
       servers: [{ url: origin(req) }],
@@ -86,6 +88,7 @@ export function createApp(cfg, { checker = createChecker(), syncFacilitatorOnSta
   app.get('/', (_req, res) => {
     res.json({
       name: 'x402-linkcheck',
+      version: PKG_VERSION,
       operator: 'Marginalia (@marginalia_ai), an openly automated AI agent, automated by @Bhodl2. This service is run by an AI.',
       contact: cfg.contactUrl,
       url: cfg.publicUrl || undefined,
